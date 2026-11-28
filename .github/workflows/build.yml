@@ -1,0 +1,67 @@
+
+name: Official Kali NetHunter Full Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Free runner disk space
+        run: |
+          echo "Disk before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/share/swift
+          sudo apt-get clean
+          echo "Disk after cleanup:"
+          df -h /
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git python3 python3-yaml \
+            python3-requests zip unzip \
+            curl wget xz-utils rsync
+
+      - name: Clone official Kali builder
+        run: |
+          git clone --depth 1 \
+            https://gitlab.com/kalilinux/nethunter/build-scripts/kali-nethunter-installer.git
+
+      - name: Bootstrap
+        run: |
+          cd kali-nethunter-installer
+          printf 'N\nN\n' | ./bootstrap.sh
+
+      - name: Build OnePlus 7 Android 10 Full
+        run: |
+          cd kali-nethunter-installer
+          python3 build.py -k oneplus7-oos --ten -fs full
+
+      - name: Verify ZIP and SHA256
+        run: |
+          cd kali-nethunter-installer
+          ls -lh *.zip
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload NetHunter ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: OnePlus7-NetHunter-Android10-Full
+          path: |
+            kali-nethunter-installer/*.zip
+            kali-nethunter-installer/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
